@@ -1660,10 +1660,10 @@ impl AutoRouter {
                 if !is_power_net || touches_05mm_ic {
                     conn.netclass.track_width = conn.netclass.track_width.min(conn.netclass.min_track_width.max(0.15));
                 }
-                conn.netclass.diff_pair_width = conn.netclass.diff_pair_width.min(0.20);
-                conn.netclass.diff_pair_gap = conn.netclass.diff_pair_gap.min(0.15);
+                conn.netclass.diff_pair_width = conn.netclass.diff_pair_width.min(conn.netclass.min_track_width.max(0.20));
+                conn.netclass.diff_pair_gap = conn.netclass.diff_pair_gap.min(board.neckdown_clearance(conn.net_id, 0.15));
                 if touches_05mm_ic {
-                    conn.netclass.clearance = conn.netclass.clearance.min(0.15);
+                    conn.netclass.clearance = conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.15));
                 }
                 conn.netclass.via_dia = conn.netclass.via_dia.min(0.60);
                 let min_annular = board.design_rules().min_via_annular_width;
@@ -1674,8 +1674,8 @@ impl AutoRouter {
                 }
             }
             if conn.netclass.name == "USB_Diff" || conn.net_name.contains("USB") {
-                conn.netclass.diff_pair_width = conn.netclass.diff_pair_width.min(0.20);
-                conn.netclass.diff_pair_gap = conn.netclass.diff_pair_gap.min(0.15);
+                conn.netclass.diff_pair_width = conn.netclass.diff_pair_width.min(conn.netclass.min_track_width.max(0.20));
+                conn.netclass.diff_pair_gap = conn.netclass.diff_pair_gap.min(board.neckdown_clearance(conn.net_id, 0.15));
             }
             if is_passive_terminal {
                 if !is_power_net && !conn.netclass.name.starts_with("Power") && conn.netclass.name != "P1P2_Bus" {
@@ -2659,7 +2659,7 @@ impl AutoRouter {
                             let geom = PathConflictGeom::from_path(grid, conn, path);
                             let half_w = (geom.width * 0.5) as f32;
                             let via_r = (geom.via_dia * 0.5) as f32;
-                            let clr = (geom.clearance.min(0.15)) as f32;
+                            let clr = (geom.clearance.min(board.neckdown_clearance(conn.net_id, 0.15))) as f32;
                             for &(p1, p2, layer) in &geom.segs {
                                 let d_start = (p1.0 - conn.start.0).hypot(p1.1 - conn.start.1)
                                     .min((p2.0 - conn.start.0).hypot(p2.1 - conn.start.1));
@@ -3882,8 +3882,8 @@ impl AutoRouter {
                             )
                         })
                         .or_else(|| {
-                            used_w = conn.netclass.track_width.min(0.25);
-                            used_c = conn.netclass.clearance.min(0.15);
+                            used_w = conn.netclass.track_width.min(conn.netclass.min_track_width.max(0.25));
+                            used_c = conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.15));
                             self.find_path_with_params(
                                 grid,
                                 s_node,
@@ -3900,7 +3900,7 @@ impl AutoRouter {
                         })
                         .or_else(|| {
                             used_w = conn.netclass.track_width.min(conn.netclass.min_track_width.max(0.15));
-                            used_c = conn.netclass.clearance.min(board.neckdown_clearance(0.12));
+                            used_c = conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.12));
                             self.find_path_with_params(
                                 grid,
                                 s_node,
@@ -5461,7 +5461,7 @@ impl AutoRouter {
                     let py = ny + p.y;
                     let (pw, ph) = fp.pad_world_size(pad);
                     let pad_min_dim = pw.min(ph);
-                    let min_clearance = board.get_netclass_for_net(pad.net_id).clearance.min(0.15);
+                    let min_clearance = board.get_netclass_for_net(pad.net_id).clearance.min(board.neckdown_clearance(pad.net_id, 0.15));
                     cand_probes.push(GpuDrcCandidate {
                         x1: px as f32,
                         y1: py as f32,
@@ -5685,7 +5685,7 @@ impl AutoRouter {
                     };
                     let is_node = GridNode { gx: isgx, gy: isgy, layer: inc_conn.start.2 };
                     let ie_node = GridNode { gx: iegx, gy: iegy, layer: inc_conn.end.2 };
-                    let inc_tw = inc_conn.netclass.track_width.min(0.25);
+                    let inc_tw = inc_conn.netclass.track_width.min(inc_conn.netclass.min_track_width.max(0.25));
                     let inc_clr = inc_conn.netclass.clearance;
                     let inc_vd = inc_conn.netclass.min_via_diameter;
                     let inc_p = self.find_path_with_params(
@@ -6677,7 +6677,7 @@ impl AutoRouter {
                     .map(|v| v.position);
                 let vp_opt = if let Some(ev) = already_has_via {
                     Some(ev)
-                } else if is_via_location_legal(board, pt, via_dia, conn.net_id, conn.netclass.clearance.min(0.12)) {
+                } else if is_via_location_legal(board, pt, via_dia, conn.net_id, conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.12))) {
                     board.vias.push(Via {
                         position: pt,
                         size: via_dia,
@@ -6694,7 +6694,7 @@ impl AutoRouter {
                             (r, r), (r, -r), (-r, r), (-r, -r),
                         ] {
                             let cand = (pt.0 + dx, pt.1 + dy);
-                            if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(0.10)) {
+                            if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.10))) {
                                 board.vias.push(Via {
                                     position: cand,
                                     size: via_dia,
@@ -7008,7 +7008,7 @@ impl AutoRouter {
                                     (r, r), (r, -r), (-r, r), (-r, -r),
                                 ] {
                                     let cand = (final_via_pt.0 + dx, final_via_pt.1 + dy);
-                                    if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(0.12)) {
+                                    if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.12))) {
                                         cand_pt = Some(cand);
                                         break;
                                     }
@@ -7163,7 +7163,7 @@ impl AutoRouter {
                         .map(|v| v.position);
                     let vp_opt = if let Some(ev) = already_has_via {
                         Some(ev)
-                    } else if is_via_location_legal(board, pt, via_dia, conn.net_id, conn.netclass.clearance.min(0.12)) {
+                    } else if is_via_location_legal(board, pt, via_dia, conn.net_id, conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.12))) {
                         board.vias.push(Via {
                             position: pt,
                             size: via_dia,
@@ -7180,7 +7180,7 @@ impl AutoRouter {
                                 (r, r), (r, -r), (-r, r), (-r, -r),
                             ] {
                                 let cand = (pt.0 + dx, pt.1 + dy);
-                                if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(0.10)) {
+                                if is_via_location_legal(board, cand, via_dia, conn.net_id, conn.netclass.clearance.min(board.neckdown_clearance(conn.net_id, 0.10))) {
                                     board.vias.push(Via {
                                         position: cand,
                                         size: via_dia,
@@ -7696,7 +7696,7 @@ impl AutoRouter {
                     let world_norm = Point::new(norm_lx, norm_ly).rotate_ccw(fp.rotation);
 
                     let stub_w = board.get_netclass_for_net(pad.net_id).track_width.min(board.neckdown_width(pad.net_id));
-                    let eff_clearance = board.get_netclass_for_net(pad.net_id).clearance.min(board.neckdown_clearance(0.15)).max(0.12);
+                    let eff_clearance = board.get_netclass_for_net(pad.net_id).clearance.min(board.neckdown_clearance(pad.net_id, 0.15)).max(0.12);
                     let stub_margin = (stub_w * 0.5) + eff_clearance;
 
                     // Clearance check against own footprint pads
@@ -7989,7 +7989,7 @@ impl AutoRouter {
                 let spoke_len = if matches!(pad.number.as_str(), "18" | "19") { 0.5375 } else { 0.90 };
                 let end = (px + world_inward.0 * spoke_len, py + world_inward.1 * spoke_len);
                 let spoke_w = board.neckdown_width(gnd_net_id);
-                if is_track_segment_legal(board, (px, py), end, spoke_w, u1.layer, gnd_net_id, board.neckdown_clearance(0.15)) {
+                if is_track_segment_legal(board, (px, py), end, spoke_w, u1.layer, gnd_net_id, board.neckdown_clearance(gnd_net_id, 0.15)) {
                     board.tracks.push(TrackSegment {
                         start: (px, py),
                         end,
@@ -8194,7 +8194,7 @@ impl AutoRouter {
                             continue;
                         }
 
-                        let track_w = board.get_netclass_for_net(plane_net_id).track_width.min(0.25).max(0.20);
+                        let track_w = board.get_netclass_for_net(plane_net_id).track_width.min(0.25).max(0.20).max(board.neckdown_width(plane_net_id));
                         let plane_c = board.get_netclass_for_net(plane_net_id).clearance.max(0.20);
 
                         // Try to connect to the closest existing nearby plane via or already-connected plane pad within share radius
@@ -8255,7 +8255,7 @@ impl AutoRouter {
                             false
                         };
 
-                        for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15))] {
+                        for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15))] {
                             for &tgt in &nearby_targets {
                                 if is_octilinear_segment((px, py), tgt)
                                     && is_track_segment_legal(board, (px, py), tgt, try_w, fp.layer, plane_net_id, try_c)
@@ -8309,7 +8309,7 @@ impl AutoRouter {
                             if let Some((vx, vy)) =
                                 Self::find_safe_plane_via_location(board, grid, plane_net_id, px, py, fp.layer, pad, &added_via_positions, Some(&drc_ctx))
                             {
-                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15))] {
+                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15))] {
                                     let valid_dogleg = if is_octilinear_segment((px, py), (vx, vy))
                                         && is_track_segment_legal(board, (px, py), (vx, vy), try_w, fp.layer, plane_net_id, try_c)
                                     {
@@ -8524,7 +8524,7 @@ impl AutoRouter {
                                                 &added_via_positions,
                                                 Some(&drc_ctx),
                                             ) {
-                                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15))] {
+                                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15))] {
                                                     let valid_dogleg = if is_octilinear_segment((px, py), (vx, vy))
                                                         && is_track_segment_legal(board, (px, py), (vx, vy), try_w, fp.layer, plane_net_id, try_c)
                                                     {
@@ -8734,7 +8734,7 @@ impl AutoRouter {
                                                 &added_via_positions,
                                                 Some(&drc_ctx),
                                             ) {
-                                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15))] {
+                                                for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15))] {
                                                     let valid_dogleg = if is_octilinear_segment((px, py), (vx, vy))
                                                         && is_track_segment_legal(
                                                             board,
@@ -8906,7 +8906,7 @@ impl AutoRouter {
                             targets.sort_by(|a, b| {
                                 (a.0 - px).hypot(a.1 - py).partial_cmp(&(b.0 - px).hypot(b.1 - py)).unwrap_or(Ordering::Equal)
                             });
-                            for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15))] {
+                            for &(try_w, try_c) in &[(track_w, plane_c), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15))] {
                                 for &tgt in &targets {
                                     if (tgt.0 - px).hypot(tgt.1 - py) > 8.0 {
                                         break;
@@ -9143,7 +9143,7 @@ impl AutoRouter {
                                         let e_node = GridNode { gx: egx, gy: egy, layer: fp.layer };
                                         let plane_nc = board.get_netclass_for_net(plane_net_id);
                                         let full_w = plane_nc.track_width;
-                                        let mid_w = plane_nc.track_width.min(0.35);
+                                        let mid_w = plane_nc.track_width.min(plane_nc.min_track_width.max(0.35));
                                         let pref_c = plane_nc.clearance.max(0.15);
                                         let mut used_fb_w = full_w;
                                         let fb_path = self
@@ -9210,7 +9210,7 @@ impl AutoRouter {
                                                     merge_collinear_points(&mut layer_pts);
                                                     for seg in layer_pts.windows(2) {
                                                         if (seg[0].0 - seg[1].0).hypot(seg[0].1 - seg[1].1) > 1e-4 {
-                                                            if !is_track_segment_legal(board, seg[0], seg[1], used_fb_w, cur_layer, plane_net_id, board.neckdown_clearance(0.15)) {
+                                                            if !is_track_segment_legal(board, seg[0], seg[1], used_fb_w, cur_layer, plane_net_id, board.neckdown_clearance(plane_net_id, 0.15)) {
                                                                 path_valid = false;
                                                                 break;
                                                             }
@@ -9261,7 +9261,7 @@ impl AutoRouter {
                                                 merge_collinear_points(&mut layer_pts);
                                                 for seg in layer_pts.windows(2) {
                                                     if (seg[0].0 - seg[1].0).hypot(seg[0].1 - seg[1].1) > 1e-4 {
-                                                        if !is_track_segment_legal(board, seg[0], seg[1], used_fb_w, cur_layer, plane_net_id, board.neckdown_clearance(0.15)) {
+                                                        if !is_track_segment_legal(board, seg[0], seg[1], used_fb_w, cur_layer, plane_net_id, board.neckdown_clearance(plane_net_id, 0.15)) {
                                                             path_valid = false;
                                                             break;
                                                         }
@@ -9483,7 +9483,7 @@ impl AutoRouter {
         let pad_dim = pad.width.max(pad.height);
         let min_d = (pad_dim * 0.5) + 0.35;
         let min_d_narrow = (pad.width.min(pad.height) * 0.5) + 0.35;
-        let track_w = board.get_netclass_for_net(plane_net_id).track_width.min(0.25).max(0.20);
+        let track_w = board.get_netclass_for_net(plane_net_id).track_width.min(0.25).max(0.20).max(board.neckdown_width(plane_net_id));
         let plane_c = board.get_netclass_for_net(plane_net_id).clearance.max(0.20);
 
         let board_mid_x = (board.min_x + board.max_x) * 0.5;
@@ -9634,7 +9634,7 @@ impl AutoRouter {
             })
         };
 
-        for (try_w, try_c, offsets) in [(track_w, plane_c, &primary_offsets), (board.neckdown_width(plane_net_id), board.neckdown_clearance(0.15), &fallback_offsets)] {
+        for (try_w, try_c, offsets) in [(track_w, plane_c, &primary_offsets), (board.neckdown_width(plane_net_id), board.neckdown_clearance(plane_net_id, 0.15), &fallback_offsets)] {
             let mut valid_coords = Vec::with_capacity(offsets.len());
             let mut gpu_cands = Vec::with_capacity(offsets.len());
             for &(dx, dy) in offsets {
@@ -13640,8 +13640,8 @@ mod tests {
                     });
                 let mut conn_nc = c.netclass.clone();
                 if touches_fine_pitch {
-                    conn_nc.track_width = conn_nc.track_width.min(0.15);
-                    conn_nc.clearance = conn_nc.clearance.min(0.127);
+                    conn_nc.track_width = conn_nc.track_width.min(conn_nc.min_track_width.max(0.15));
+                    conn_nc.clearance = conn_nc.clearance.min(board.neckdown_clearance(c.net_id, 0.127));
                 }
 
                 let sg = grid.world_to_grid(start_pt.0, start_pt.1);

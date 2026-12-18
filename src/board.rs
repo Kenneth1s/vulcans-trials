@@ -4430,19 +4430,20 @@ impl Board {
         self.get_netclass_for_net(net_id).min_track_width.max(0.15)
     }
 
-    /// Smallest clearance the router may fall back to in tight spots.
+    /// Smallest clearance the router may fall back to in tight spots for copper on `net_id`.
     ///
     /// # Arguments
+    /// * `net_id` - Numeric net ID of the copper being placed.
     /// * `floor` - The router's own fallback clearance in mm.
     ///
     /// # Returns
-    /// `floor`, or the board's smallest net class clearance if that is larger, so a fallback
-    /// never breaks the project's design rules.
+    /// `floor`, or the clearance of the net's own net class if that is larger, so a fallback
+    /// never puts a net closer to other copper than its class allows.
     ///
     /// # Side Effects
     /// None.
-    pub fn neckdown_clearance(&self, floor: f64) -> f64 {
-        floor.max(self.design_rules().min_clearance)
+    pub fn neckdown_clearance(&self, net_id: usize, floor: f64) -> f64 {
+        floor.max(self.get_netclass_for_net(net_id).clearance)
     }
 
     /// Looks up the [`NetClass`] governing `net_id`, falling back to `"Default"` if unassigned.
